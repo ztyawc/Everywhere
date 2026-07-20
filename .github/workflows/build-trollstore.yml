@@ -11,7 +11,7 @@ on:
       release_tag:
         description: "Everywhere ZTY release tag"
         required: true
-        default: "v1.4.23-zty.1"
+        default: "v1.4.24-zty.1"
         type: string
 
 concurrency:
@@ -122,6 +122,8 @@ jobs:
           ne_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/PlugIns/EverywhereNE.appex/Info.plist")
           [[ "$main_id" == "com.ztyawc.Everywhere" ]]
           [[ "$ne_id" == "com.ztyawc.Everywhere.EverywhereNE" ]]
+          zashboard_version=$(sed -n 's/^version=//p' "$app/zashboard/VERSION")
+          [[ "$zashboard_version" == "v3.15.0" ]]
           "$LDID" -e "$app_binary" > "$RUNNER_TEMP/app-entitlements.plist"
           "$LDID" -e "$ne_binary" > "$RUNNER_TEMP/ne-entitlements.plist"
           grep -q 'group.com.ztyawc.Everywhere' "$RUNNER_TEMP/app-entitlements.plist"
@@ -141,6 +143,7 @@ jobs:
             "release": "$RELEASE_TAG",
             "everywhere_commit": "$(git rev-parse HEAD)",
             "everywhere_core_tag": "${{ inputs.core_tag }}",
+            "zashboard": "$zashboard_version",
             "bundle_identifier": "com.ztyawc.Everywhere",
             "network_extension": "com.ztyawc.Everywhere.EverywhereNE",
             "app_group": "group.com.ztyawc.Everywhere",
@@ -175,4 +178,4 @@ jobs:
           gh release create "$RELEASE_TAG" \
             "$IPA_NAME" SHA256SUMS build-manifest.json \
             --title "Everywhere ZTY $RELEASE_TAG" \
-            --notes "TrollStore IPA using ztyawc/EverywhereCore@${{ inputs.core_tag }}."
+            --notes "TrollStore IPA using ztyawc/EverywhereCore@${{ inputs.core_tag }} with Zashboard v3.15.0."

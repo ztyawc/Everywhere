@@ -100,8 +100,9 @@ open Everywhere.xcodeproj
 `build.sh` wires the `EverywhereCore` SwiftPM dependency + Runestone +
 the bundled zashboard into the Xcode project. The Go cores themselves
 are downloaded as a prebuilt xcframework by SwiftPM on first resolve,
-and the zashboard is checked into `ThirdParty/zashboard/` as a prebuilt
-static bundle — no Node, no pnpm, no Vite step. Plug in your signing
+and Zashboard v3.15.0 is checked into `ThirdParty/zashboard/` from the
+official `dist-cdn-fonts.zip` release asset — no Node, no pnpm, no Vite
+step. Plug in your signing
 identity and run on a device or the simulator.
 
 For iOS 16 with TrollStore, run the `Build TrollStore IPA` workflow.
