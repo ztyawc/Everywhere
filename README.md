@@ -72,6 +72,9 @@ you move between them whenever you like.
 - **Low overhead** - Only one core runs at a time, talking directly
   to the iOS `utun` device. No userspace `tun→socks` bridge, no
   extra hops, no idle daemons in the background.
+- **iOS-tuned Mihomo TUN** - Mihomo uses its mixed stack so TCP runs
+  through the Darwin system stack while UDP stays on gVisor, avoiding
+  the 20 KiB pure-gVisor TCP window in its pinned sing-tun dependency.
 - **BYOC (Bring Your Own Config)** - Paste a URL, import a file, or
   type one in. Whatever config you already have, it just works — no
   conversion, no lock-in.

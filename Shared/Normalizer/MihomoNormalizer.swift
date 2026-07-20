@@ -26,9 +26,16 @@ import Foundation
 //    appended at the end. Both steps run only when zashboard is on;
 //    with it off these keys pass through untouched.
 //  - At `log-level`, cap verbosity down to `logFloor`.
+//
+// Mihomo uses its mixed TUN stack on iOS: TCP is handled by the
+// Darwin system stack while UDP remains on gVisor. The pure gVisor
+// path in metacubex/sing-tun v0.4.21 fixes each TCP send/receive
+// buffer at 20 KiB, which caps single-flow throughput on non-trivial
+// RTT links. This is intentionally separate from sing-box's TUN stack.
 enum MihomoNormalizer: CoreNormalizer {
     private static let logFloor = "warning"
     private static let logOrder = ["debug", "info", "warning", "error", "silent"]
+    private static let mihomoTunStack = "mixed"
 
     // Force-set sub-keys inside `tun:`. We drop the user's version and
     // emit ours at the end of the block.
@@ -172,7 +179,7 @@ enum MihomoNormalizer: CoreNormalizer {
         let listPad = pad + "  "
         return [
             "\(pad)enable: true",
-            "\(pad)stack: \(tunStack)",
+            "\(pad)stack: \(mihomoTunStack)",
             "\(pad)mtu: \(tunnelMTU)",
             "\(pad)inet4-address:",
             "\(listPad)- \(tunnelPrefix)",

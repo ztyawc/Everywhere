@@ -73,3 +73,17 @@ The Network Extension is shipped as an `.appex` bundled in
 extension links against the same `EverywhereCore` SwiftPM product as
 the app and resolves the framework at runtime from the host app's
 `Frameworks/` directory — only the app target embeds, not the extension.
+
+### Mihomo uses the mixed TUN stack
+
+Mihomo is normalized to `tun.stack: mixed` on iOS. In the pinned
+`metacubex/sing-tun v0.4.21`, the pure gVisor stack fixes both TCP
+send and receive buffers at 20 KiB. That creates a bandwidth-delay
+product ceiling for every TCP flow (for example, roughly 1 MiB/s at
+20 ms RTT). The mixed stack keeps UDP on gVisor but sends TCP through
+the Darwin system stack, avoiding that per-flow ceiling while retaining
+the direct `utun` file-descriptor path.
+
+This choice is Mihomo-only. sing-box remains on gVisor because its
+system stack requires Network Extension integration that Everywhere's
+minimal platform bridge does not expose.
