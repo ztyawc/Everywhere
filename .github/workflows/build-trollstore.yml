@@ -1,0 +1,178 @@
+name: Build TrollStore IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      core_tag:
+        description: "Exact ztyawc/EverywhereCore release tag"
+        required: true
+        default: "v2026.07.21-zty.1"
+        type: string
+      release_tag:
+        description: "Everywhere ZTY release tag"
+        required: true
+        default: "v1.4.23-zty.1"
+        type: string
+
+concurrency:
+  group: trollstore-release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: macos-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate inputs
+        env:
+          CORE_TAG: ${{ inputs.core_tag }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag_pattern='^v[0-9]+\.[0-9]+\.[0-9]+-zty\.[0-9]+$'
+          [[ "$CORE_TAG" =~ $tag_pattern ]] || { echo "invalid core_tag: $CORE_TAG" >&2; exit 1; }
+          [[ "$RELEASE_TAG" =~ $tag_pattern ]] || { echo "invalid release_tag: $RELEASE_TAG" >&2; exit 1; }
+          if git rev-parse --verify --quiet "refs/tags/$RELEASE_TAG" >/dev/null; then
+            echo "tag already exists: $RELEASE_TAG" >&2
+            exit 1
+          fi
+          gh release view "$CORE_TAG" --repo ztyawc/EverywhereCore >/dev/null
+
+      - name: Wire exact custom core
+        env:
+          EVERYWHERE_CORE_VERSION: ${{ inputs.core_tag }}
+        run: |
+          set -euo pipefail
+          export EVERYWHERE_CORE_VERSION="${EVERYWHERE_CORE_VERSION#v}"
+          rm -f Everywhere.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+          ./build.sh
+
+      - name: Build unsigned iPhone app
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project Everywhere.xcodeproj \
+            -scheme Everywhere \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            DEVELOPMENT_TEAM= \
+            build
+
+      - name: Install pinned ldid
+        id: ldid
+        run: |
+          set -euo pipefail
+          arch=$(uname -m)
+          case "$arch" in
+            arm64|x86_64) ;;
+            *) echo "unsupported macOS architecture: $arch" >&2; exit 1 ;;
+          esac
+          ldid="$RUNNER_TEMP/ldid"
+          curl -fL --retry 3 \
+            "https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus7/ldid_macosx_$arch" \
+            -o "$ldid"
+          chmod +x "$ldid"
+          file "$ldid"
+          echo "path=$ldid" >> "$GITHUB_OUTPUT"
+
+      - name: Assemble and fake-sign IPA
+        id: package
+        env:
+          LDID: ${{ steps.ldid.outputs.path }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          source_app="$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/Everywhere.app"
+          stage="$RUNNER_TEMP/everywhere-zty-stage"
+          app="$stage/Payload/Everywhere.app"
+          test -d "$source_app"
+          mkdir -p "$stage/Payload"
+          ditto "$source_app" "$app"
+          find "$app" -name _CodeSignature -type d -prune -exec rm -rf {} +
+          find "$app" -name embedded.mobileprovision -type f -delete
+
+          while IFS= read -r -d '' binary; do
+            if file "$binary" | grep -q 'Mach-O'; then
+              "$LDID" -S "$binary"
+            fi
+          done < <(find "$app" -type f -print0)
+
+          ne_binary="$app/PlugIns/EverywhereNE.appex/EverywhereNE"
+          app_binary="$app/Everywhere"
+          test -f "$ne_binary"
+          test -f "$app_binary"
+          "$LDID" "-S$GITHUB_WORKSPACE/Scripts/TrollStoreNE.entitlements" "$ne_binary"
+          "$LDID" "-S$GITHUB_WORKSPACE/Scripts/TrollStoreApp.entitlements" "$app_binary"
+
+          main_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
+          ne_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/PlugIns/EverywhereNE.appex/Info.plist")
+          [[ "$main_id" == "com.ztyawc.Everywhere" ]]
+          [[ "$ne_id" == "com.ztyawc.Everywhere.EverywhereNE" ]]
+          "$LDID" -e "$app_binary" > "$RUNNER_TEMP/app-entitlements.plist"
+          "$LDID" -e "$ne_binary" > "$RUNNER_TEMP/ne-entitlements.plist"
+          grep -q 'group.com.ztyawc.Everywhere' "$RUNNER_TEMP/app-entitlements.plist"
+          grep -q 'group.com.ztyawc.Everywhere' "$RUNNER_TEMP/ne-entitlements.plist"
+          grep -q 'packet-tunnel-provider' "$RUNNER_TEMP/ne-entitlements.plist"
+          if grep -q 'get-task-allow' "$RUNNER_TEMP/app-entitlements.plist" "$RUNNER_TEMP/ne-entitlements.plist"; then
+            echo "debug entitlement unexpectedly present" >&2
+            exit 1
+          fi
+
+          ipa_name="Everywhere-ZTY-$RELEASE_TAG.ipa"
+          (cd "$stage" && ditto -c -k --sequesterRsrc --keepParent Payload "$GITHUB_WORKSPACE/$ipa_name")
+          sha256=$(shasum -a 256 "$ipa_name" | awk '{print $1}')
+          echo "$sha256  $ipa_name" > SHA256SUMS
+          cat > build-manifest.json <<EOF
+          {
+            "release": "$RELEASE_TAG",
+            "everywhere_commit": "$(git rev-parse HEAD)",
+            "everywhere_core_tag": "${{ inputs.core_tag }}",
+            "bundle_identifier": "com.ztyawc.Everywhere",
+            "network_extension": "com.ztyawc.Everywhere.EverywhereNE",
+            "app_group": "group.com.ztyawc.Everywhere",
+            "ipa_sha256": "$sha256"
+          }
+          EOF
+          unzip -l "$ipa_name" > "$RUNNER_TEMP/ipa-list.txt"
+          grep -q 'Payload/Everywhere.app/PlugIns/EverywhereNE.appex/EverywhereNE' "$RUNNER_TEMP/ipa-list.txt"
+          echo "ipa=$ipa_name" >> "$GITHUB_OUTPUT"
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Everywhere-ZTY-${{ inputs.release_tag }}
+          path: |
+            ${{ steps.package.outputs.ipa }}
+            SHA256SUMS
+            build-manifest.json
+          if-no-files-found: error
+
+      - name: Tag and create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          IPA_NAME: ${{ steps.package.outputs.ipa }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$RELEASE_TAG" -m "$RELEASE_TAG"
+          git push origin "$RELEASE_TAG"
+          gh release create "$RELEASE_TAG" \
+            "$IPA_NAME" SHA256SUMS build-manifest.json \
+            --title "Everywhere ZTY $RELEASE_TAG" \
+            --notes "TrollStore IPA using ztyawc/EverywhereCore@${{ inputs.core_tag }}."

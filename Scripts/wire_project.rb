@@ -15,9 +15,9 @@ DASHBOARD_NAME     = 'zashboard'
 DEPLOYMENT_TARGET  = '15.0'
 SHARED_FOLDER      = 'Shared'
 
-EVERYWHERE_CORE_REPO        = 'https://github.com/NodePassProject/EverywhereCore'
-EVERYWHERE_CORE_MIN_VERSION = '2026.05.18'
-EVERYWHERE_CORE_REQ         = { 'kind' => 'upToNextMajorVersion', 'minimumVersion' => EVERYWHERE_CORE_MIN_VERSION }
+EVERYWHERE_CORE_REPO        = 'https://github.com/ztyawc/EverywhereCore'
+EVERYWHERE_CORE_VERSION     = ENV.fetch('EVERYWHERE_CORE_VERSION', '2026.07.21-zty.1')
+EVERYWHERE_CORE_REQ         = { 'kind' => 'exactVersion', 'version' => EVERYWHERE_CORE_VERSION }
 EVERYWHERE_CORE_PRODUCT     = 'EverywhereCore'
 
 RUNESTONE_URL = 'https://github.com/simonbs/Runestone'
@@ -254,4 +254,4 @@ end
 end
 
 project.save
-puts "Wired EverywhereCore (>= #{EVERYWHERE_CORE_MIN_VERSION}, SwiftPM) + Runestone + zashboard into #{PROJECT_PATH}"
+puts "Wired EverywhereCore (= #{EVERYWHERE_CORE_VERSION}, SwiftPM) + Runestone + zashboard into #{PROJECT_PATH}"
