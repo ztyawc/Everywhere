@@ -12,13 +12,13 @@ final class EVCore {
 
     enum Identifier {
         /// Bundle identifier prefix for the Everywhere app family.
-        static let bundle = "com.argsment.Everywhere"
+        static let bundle = "com.ztyawc.Everywhere"
         /// App Group suite shared between the app and Network Extension.
         static let appGroupSuite = "group.\(bundle)"
         /// Bundle identifier of the packet tunnel Network Extension.
         static let networkExtension = "\(bundle).EverywhereNE"
         /// Description shown for the VPN profile in iOS Settings.
-        static let tunnelDescription = "Everywhere"
+        static let tunnelDescription = "Everywhere ZTY"
     }
 
     /// Fallback DNS servers used when the user hasn't customized them.

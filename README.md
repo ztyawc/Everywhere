@@ -6,13 +6,15 @@
     </a>
 </div>
 
-# Everywhere
+# Everywhere ZTY
 
 **One app. Three networking engines. Your rules.**
 
-Everywhere is a powerful proxy and tunneling app for iOS that puts you in
+Everywhere ZTY is a TrollStore build of Everywhere that puts you in
 charge of how your device talks to the internet. Bring your own
-configuration, pick the engine you trust, and flip a switch. That's it.
+configuration, pick the engine you trust, and flip a switch. Its Mihomo
+engine is built from the pinned `ztyawc/mihomo` fork while sing-box and
+Xray remain available.
 
 <div>
     <a href="https://apps.apple.com/app/id6766003090">
@@ -89,7 +91,7 @@ you move between them whenever you like.
 ### Build from Source
 
 ```bash
-git clone https://github.com/NodePassProject/Everywhere.git
+git clone https://github.com/ztyawc/Everywhere.git
 cd Everywhere
 ./build.sh
 open Everywhere.xcodeproj
@@ -101,6 +103,12 @@ are downloaded as a prebuilt xcframework by SwiftPM on first resolve,
 and the zashboard is checked into `ThirdParty/zashboard/` as a prebuilt
 static bundle — no Node, no pnpm, no Vite step. Plug in your signing
 identity and run on a device or the simulator.
+
+For iOS 16 with TrollStore, run the `Build TrollStore IPA` workflow.
+It consumes an exact `ztyawc/EverywhereCore` release, builds without an
+Apple developer certificate, applies the Packet Tunnel and App Group
+entitlements with ldid, and publishes the installable IPA plus SHA256
+and build provenance files.
 
 To run an `xcodebuild` simulator smoke test as the final step:
 
@@ -115,7 +123,7 @@ networking work:
 
 - [Xray-core](https://github.com/XTLS/Xray-core)
 - [sing-box](https://github.com/SagerNet/sing-box)
-- [mihomo](https://github.com/MetaCubeX/mihomo)
+- [custom mihomo](https://github.com/ztyawc/mihomo)
 - [zashboard](https://github.com/Zephyruso/zashboard)
 - [Runestone](https://github.com/simonbs/Runestone)
 

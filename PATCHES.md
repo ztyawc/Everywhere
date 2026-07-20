@@ -3,28 +3,25 @@
 Consumer-side notes for `Everywhere` (iOS). Build mechanics, upstream
 tag matrix, `gomobile bind` flags, and per-core wiring quirks now live
 upstream at
-[NodePassProject/EverywhereCore](https://github.com/NodePassProject/EverywhereCore) —
+[ztyawc/EverywhereCore](https://github.com/ztyawc/EverywhereCore) —
 see its README and `Scripts/build.sh` if you need to touch the Go side.
 
-## EverywhereCore version range
+## Exact custom EverywhereCore version
 
-`Scripts/wire_project.rb` pins the SwiftPM dependency to a calver range
-rather than an exact tag:
+`Scripts/wire_project.rb` pins the SwiftPM dependency to the exact
+custom release selected for the TrollStore build:
 
 ```ruby
-EVERYWHERE_CORE_MIN_VERSION = '2026.05.14'
-EVERYWHERE_CORE_REQ = { 'kind' => 'upToNextMajorVersion', 'minimumVersion' => EVERYWHERE_CORE_MIN_VERSION }
+EVERYWHERE_CORE_VERSION = ENV.fetch('EVERYWHERE_CORE_VERSION', '2026.07.21-zty.1')
+EVERYWHERE_CORE_REQ = { 'kind' => 'exactVersion', 'version' => EVERYWHERE_CORE_VERSION }
 ```
 
-`upToNextMajor` against a `vYYYY.MM.DD` tag accepts every release inside
-the same calendar year, so a fresh `xcodebuild -resolvePackageDependencies`
-rolls forward to the newest daily tag automatically. Bump the floor only
-when the upstream drops a tag with a breaking-change marker or when you
-want to abandon stale releases. Tracking `branch main` is **not** a viable
-alternative here: upstream's main-branch `Package.swift` references a
-local `EverywhereCore.xcframework` path that only exists during their dev
-work — `Scripts/release.sh` rewrites it to `binaryTarget(url:, checksum:)`
-on each tag, so only tagged releases are consumable downstream.
+The workflow strips the leading `v` from its `core_tag` input and passes
+the result through `EVERYWHERE_CORE_VERSION`. Exact resolution prevents
+a future upstream release from silently replacing the custom Mihomo.
+Tracking `branch main` is not viable because the development
+`Package.swift` references an on-disk XCFramework; only tagged releases
+contain the downloadable binary target.
 
 ## SwiftPM packages
 
@@ -32,7 +29,7 @@ on each tag, so only tagged releases are consumable downstream.
 
 | Package                                                    | Targets   | Pin                          |
 | ---------------------------------------------------------- | --------- | ---------------------------- |
-| `NodePassProject/EverywhereCore`                           | app + NE  | `upToNextMajor 2026.05.18`   |
+| `ztyawc/EverywhereCore`                                   | app + NE  | `exact 2026.07.21-zty.1`     |
 | `simonbs/Runestone`                                        | app       | `upToNextMajor 0.5.0`        |
 | `simonbs/TreeSitterLanguages` (JSON + YAML products)       | app       | `upToNextMajor 0.1.10`       |
 | `Argsment/YAML`                                            | app       | `branch main`                |
@@ -71,7 +68,7 @@ an Xcode UI edit reasserts them.
 The Network Extension is shipped as an `.appex` bundled in
 `Everywhere.app/PlugIns/`. The provider is loaded by the system's
 `nesessionmanager`, talks to the app over the App Group container
-`group.com.argsment.Everywhere`, and owns the `utun` device. The
+`group.com.ztyawc.Everywhere`, and owns the `utun` device. The
 extension links against the same `EverywhereCore` SwiftPM product as
 the app and resolves the framework at runtime from the host app's
 `Frameworks/` directory — only the app target embeds, not the extension.
