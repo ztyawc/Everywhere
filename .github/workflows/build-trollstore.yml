@@ -11,7 +11,7 @@ on:
       release_tag:
         description: "Everywhere ZTY release tag"
         required: true
-        default: "v1.4.24-zty.1"
+        default: "v1.4.25-zty.1"
         type: string
 
 concurrency:
@@ -56,6 +56,17 @@ jobs:
           export EVERYWHERE_CORE_VERSION="${EVERYWHERE_CORE_VERSION#v}"
           rm -f Everywhere.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
           ./build.sh
+
+      - name: Test configuration normalizers
+        run: |
+          set -euo pipefail
+          xcrun swiftc \
+            Shared/Normalizer/CoreNormalizer.swift \
+            Shared/Normalizer/MihomoNormalizer.swift \
+            Shared/Normalizer/SingBoxNormalizer.swift \
+            Tests/NormalizerSmokeTests.swift \
+            -o "$RUNNER_TEMP/normalizer-tests"
+          "$RUNNER_TEMP/normalizer-tests"
 
       - name: Build unsigned iPhone app
         run: |
@@ -144,6 +155,7 @@ jobs:
             "everywhere_commit": "$(git rev-parse HEAD)",
             "everywhere_core_tag": "${{ inputs.core_tag }}",
             "zashboard": "$zashboard_version",
+            "mihomo_tun_stack": "mixed",
             "bundle_identifier": "com.ztyawc.Everywhere",
             "network_extension": "com.ztyawc.Everywhere.EverywhereNE",
             "app_group": "group.com.ztyawc.Everywhere",
@@ -178,4 +190,4 @@ jobs:
           gh release create "$RELEASE_TAG" \
             "$IPA_NAME" SHA256SUMS build-manifest.json \
             --title "Everywhere ZTY $RELEASE_TAG" \
-            --notes "TrollStore IPA using ztyawc/EverywhereCore@${{ inputs.core_tag }} with Zashboard v3.15.0."
+            --notes "TrollStore IPA using ztyawc/EverywhereCore@${{ inputs.core_tag }} with Zashboard v3.15.0 and Mihomo mixed TUN stack."
