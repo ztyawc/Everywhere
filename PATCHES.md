@@ -60,8 +60,9 @@ an Xcode UI edit reasserts them.
   `lastKnownFileType = folder`) on the app target's Resources phase —
   zashboard's `index.html` references its bundled assets via relative
   paths (`./assets/index-*.js`), which only works if Xcode preserves
-  the directory layout on copy. The release build is checked into the
-  repo as a static bundle; there is no source build step.
+  the directory layout on copy. The checked-in static bundle is
+  Zashboard v3.15.0's official `dist-cdn-fonts.zip`; its source asset
+  checksum is recorded in `ThirdParty/zashboard/VERSION`.
 
 ## NEPacketTunnelProvider on iOS
 
